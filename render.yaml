@@ -38,13 +38,13 @@ services:
       # same place it was installed) - see the buildCommand comment above.
       - key: PLAYWRIGHT_BROWSERS_PATH
         value: "0"
-      # The deployed frontend's origin - drives CORS for both the REST API
-      # and the Socket.io handshake. Best-guess value; Vercel may assign a
-      # different one if "claritas-e2e" collides globally (as happened with
-      # Provisio), in which case this gets corrected and redeployed the same
-      # way that did.
+      # Every address the frontend is served from, comma-separated - drives
+      # CORS for both the REST API and the Socket.io handshake. The custom
+      # domain and the original vercel.app address both stay working.
+      # www.claritase2e.com needs no entry: Vercel 308-redirects it to the
+      # bare domain before the page loads, so requests come from there.
       - key: CLIENT_ORIGIN
-        value: https://claritas-e2e.vercel.app
+        value: https://claritase2e.com,https://claritas-e2e.vercel.app
       # Render checks out the repo to /opt/render/project/src, and rootDir
       # above makes that .../src/server for build/start - so the bundled
       # suite committed at server/e2e-suite lands here at runtime.

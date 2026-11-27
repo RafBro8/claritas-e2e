@@ -9,12 +9,12 @@ export default defineConfig({
       // MONGODB_URI's value here is never actually connected to - the
       // in-memory server in setup.ts is what tests really talk to - but
       // config/env.ts requires the var to be present at all. Same for
-      // CLIENT_ORIGIN: only satisfies the required() check, no route test
-      // depends on its actual value. Set directly here (rather than relying
+      // CLIENT_ORIGIN: two origins, so cors.test.ts can check that each one
+      // in a comma-separated list is allowed. Set directly here (rather than relying
       // on a local, gitignored .env existing) so the suite is self-contained
       // and runs the same locally and in CI.
       MONGODB_URI: "mongodb://localhost:27017/unused-in-tests",
-      CLIENT_ORIGIN: "http://localhost:5174",
+      CLIENT_ORIGIN: "http://localhost:5174,https://claritase2e.com",
       // Points every test at a small fixture suite instead of a real
       // Provisio checkout, which won't exist in CI - specDiscovery and
       // reportArchive read straight from this path.

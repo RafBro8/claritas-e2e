@@ -16,7 +16,7 @@ export function createApp(io: Server) {
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: env.clientOrigin }));
+  app.use(cors({ origin: env.clientOrigins }));
   if (env.nodeEnv !== "test") {
     app.use(morgan(env.nodeEnv === "development" ? "dev" : "combined"));
   }

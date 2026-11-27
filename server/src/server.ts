@@ -25,7 +25,7 @@ async function main() {
   // Attaching io before Express exists - or adding Express afterward via a
   // second .on("request", ...) - makes both fire independently for every
   // request and crash with ERR_HTTP_HEADERS_SENT once both try to respond.
-  const io = new Server({ cors: { origin: env.clientOrigin } });
+  const io = new Server({ cors: { origin: env.clientOrigins } });
   const app = createApp(io);
   const httpServer = createServer(app);
   io.attach(httpServer);
