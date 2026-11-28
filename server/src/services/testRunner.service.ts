@@ -10,6 +10,8 @@ import { classifyFailure } from "./failureClassifier.service";
 import { archiveReport } from "./reportArchive.service";
 import { createRun, completeRun } from "./runRepository.service";
 import { generateRunId } from "../lib/runId";
+import { stripAnsi } from "../lib/ansi";
+import { AppError } from "../middleware/errorHandler";
 import { buildChildEnv } from "../lib/childEnv";
 import { parseJsonReport } from "../lib/playwrightReport";
 import type {
@@ -64,7 +66,42 @@ export interface RunOutcome {
   specCount: number;
 }
 
+/**
+ * Thrown when a run is asked for while another is starting or running. The
+ * host has room for one Playwright browser at a time: on Render's free plan a
+ * second one alongside the first runs it out of memory, and the restart kills
+ * both runs and leaves their records stuck. The Dashboard shows this message.
+ */
+export class RunInProgressError extends AppError {
+  constructor() {
+    super(409, "Another run is already in progress. Wait for it to finish, then run again.");
+  }
+}
+
+// Set while a run is starting up, before it is in activeRuns: startup awaits
+// the database and the spec list first, so without this two clicks landing
+// together could both get through the activeRuns check.
+let runStarting = false;
+
 export async function startRun(
+  config: StartRunConfig,
+  io: Server,
+  onComplete?: (outcome: RunOutcome) => void | Promise<void>,
+): Promise<{ runId: string }> {
+  if (runStarting || activeRuns.size > 0) throw new RunInProgressError();
+  runStarting = true;
+  try {
+    // A watched ("headed") browser needs a screen, which only exists when
+    // Claritas runs on someone's own computer. The hosted server has none, so
+    // it always runs headless, even if an older page still asks otherwise.
+    const effective = env.nodeEnv === "production" ? { ...config, headless: true } : config;
+    return await launchRun(effective, io, onComplete);
+  } finally {
+    runStarting = false;
+  }
+}
+
+async function launchRun(
   config: StartRunConfig,
   io: Server,
   onComplete?: (outcome: RunOutcome) => void | Promise<void>,
@@ -158,7 +195,12 @@ export async function startRun(
     return (data: Buffer) => {
       const text = data.toString();
       outputBuffer += text;
-      const lines = text.split(/\r?\n/).filter((line) => line.length > 0);
+      // Colour codes stay in outputBuffer (the classifier strips its own copy)
+      // but not in what the Dashboard's output panel is sent to display.
+      const lines = text
+        .split(/\r?\n/)
+        .map(stripAnsi)
+        .filter((line) => line.trim().length > 0);
       for (const line of lines) {
         const event: RunOutputEvent = { runId, line, type };
         io.to(roomFor(runId)).emit("run:output", event);

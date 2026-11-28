@@ -44,8 +44,9 @@ async function assertBackendUsesE2EDatabase(): Promise<void> {
 // it drives the live deployment from, e.g. claritas-e2e's Render backend.
 // admin-override.spec.ts is a known gap against live as a result: there's no
 // admin account on the real Atlas database with credentials this suite
-// knows, so that one spec is expected to fail there - every other spec
-// registers its own test users via the API and doesn't need this step.
+// knows, so that one spec skips itself there (see the test.skip at its top) -
+// every other spec registers its own test users via the API and doesn't need
+// this step.
 export default async function globalSetup(): Promise<void> {
   if (process.env.TARGET_ENV === "live") return;
 

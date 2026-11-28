@@ -1,4 +1,5 @@
 import type { FailureAnalysis, FailureCategory, HealthProbe, RunCounts } from "../types";
+import { stripAnsi } from "../lib/ansi";
 
 interface FailureRule {
   pattern: RegExp;
@@ -69,12 +70,6 @@ const RULES: FailureRule[] = [
   },
 ];
 
-// eslint-disable-next-line no-control-regex
-const ANSI_PATTERN = /\x1b\[[0-9;]*m/g;
-
-function stripAnsi(text: string): string {
-  return text.replace(ANSI_PATTERN, "");
-}
 
 export interface ClassifyFailureParams {
   output: string;

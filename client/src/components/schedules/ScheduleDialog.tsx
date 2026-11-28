@@ -40,8 +40,9 @@ function emptyDraft(): ScheduleInput {
     name: "",
     cadence: { type: "daily", minute: 0, hour: 9 },
     timeZone: browserTimeZone(),
-    // Matches the Dashboard default, and keeps a new schedule off the real
-    // Provisio site until someone deliberately picks Live.
+    // Deliberately Local, unlike the hosted Dashboard's Live default: a
+    // schedule repeats unattended, so it stays off the real Provisio site
+    // until someone deliberately picks Live.
     environment: "local",
     specSelection: { mode: "all", specIds: [] },
     emailTo: "",

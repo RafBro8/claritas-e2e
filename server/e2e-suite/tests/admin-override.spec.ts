@@ -5,6 +5,13 @@ import { loginViaUi } from "./helpers/ui";
 import { daysFromNow } from "./helpers/dates";
 import { API_URL, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from "./helpers/constants";
 
+// Against the live site there's no admin account this suite can log in as:
+// admins can't be created through the public API by design, and seeding one
+// would mean publishing working admin credentials for the real site, since
+// they live in this public repo. So on live this spec reports itself as
+// skipped, with the reason, instead of failing at the login screen.
+test.skip(process.env.TARGET_ENV === "live", "Needs an admin account, and the live site has none this suite can log in as");
+
 test("an admin can cancel any booking on the platform as an override", async ({ page }) => {
   const target = daysFromNow(6);
   const providerName = uniqueName("Admin Override Provider");

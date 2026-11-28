@@ -13,6 +13,8 @@ import { LiveOutput } from "../components/dashboard/LiveOutput";
 import { RunResultSummary } from "../components/dashboard/RunResultSummary";
 import type { Environment, Spec } from "../types";
 
+const canWatchBrowser = import.meta.env.DEV;
+
 export function DashboardPage() {
   const { socket } = useSocket();
   const { showToast } = useToast();
@@ -21,7 +23,9 @@ export function DashboardPage() {
   const [specs, setSpecs] = useState<Spec[]>([]);
   const [isLoadingSpecs, setIsLoadingSpecs] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [environment, setEnvironment] = useState<Environment>("local");
+  // Live on the hosted demo, where no local Provisio runs beside the server
+  // (so a Local run there can only fail); Local in development, where it does.
+  const [environment, setEnvironment] = useState<Environment>(import.meta.env.DEV ? "local" : "live");
   const [headless, setHeadless] = useState(true);
   const [isStarting, setIsStarting] = useState(false);
 
@@ -123,7 +127,9 @@ export function DashboardPage() {
 
       <div className="flex flex-wrap gap-8 rounded-xl border border-slate-800 bg-slate-900 px-5 py-4">
         <EnvironmentSelector value={environment} onChange={setEnvironment} disabled={disabled} />
-        <BrowserModeToggle headless={headless} onChange={setHeadless} disabled={disabled} />
+        {/* Watching the browser needs a screen, which only exists when Claritas
+            runs on your own computer; the hosted server always runs headless. */}
+        {canWatchBrowser && <BrowserModeToggle headless={headless} onChange={setHeadless} disabled={disabled} />}
       </div>
 
       <div className="rounded-xl border border-slate-800 bg-slate-900 px-5 py-4">
@@ -144,8 +150,8 @@ export function DashboardPage() {
 
       <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900 px-5 py-3">
         <span className="text-sm text-slate-400">
-          {selectedIds.size} spec{selectedIds.size === 1 ? "" : "s"} selected · {environment === "local" ? "Local" : "Live"} ·{" "}
-          {headless ? "Headless" : "Headed"}
+          {selectedIds.size} spec{selectedIds.size === 1 ? "" : "s"} selected · {environment === "local" ? "Local" : "Live"}
+          {canWatchBrowser && <> · {headless ? "Headless" : "Headed"}</>}
         </span>
         {isRunning ? (
           <button

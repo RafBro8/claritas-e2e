@@ -5,7 +5,7 @@ import { Schedule, type HydratedSchedule } from "../models/Schedule";
 import { discoverSpecs } from "./specDiscovery.service";
 import { sendRunReportEmail } from "./email.service";
 import { recordLastEmail, recordLastRun } from "./scheduleRepository.service";
-import { startRun, getActiveRuns, type RunOutcome } from "./testRunner.service";
+import { startRun, getActiveRuns, RunInProgressError, type RunOutcome } from "./testRunner.service";
 
 /**
  * One cron task per enabled schedule, keyed by schedule id. Held in memory
@@ -39,20 +39,28 @@ export async function runScheduleNow(doc: HydratedSchedule): Promise<{ runId: st
   if (specIds.length === 0) return { skipped: "This schedule has no specs to run" };
 
   const scheduleId = String(doc._id);
-  const { runId } = await startRun(
-    {
-      specIds,
-      environment: doc.environment,
-      // Always headless: there's no screen to watch on the server, and a
-      // headed browser would just burn memory.
-      headless: true,
-      trigger: "scheduled",
-      scheduleId,
-      scheduleName: doc.name,
-    },
-    ioRef,
-    (outcome) => onScheduledRunComplete(scheduleId, doc.name, doc.emailTo, doc.environment, outcome),
-  );
+  let runId: string;
+  try {
+    ({ runId } = await startRun(
+      {
+        specIds,
+        environment: doc.environment,
+        // Always headless: there's no screen to watch on the server, and a
+        // headed browser would just burn memory.
+        headless: true,
+        trigger: "scheduled",
+        scheduleId,
+        scheduleName: doc.name,
+      },
+      ioRef,
+      (outcome) => onScheduledRunComplete(scheduleId, doc.name, doc.emailTo, doc.environment, outcome),
+    ));
+  } catch (err) {
+    // The check above can still lose a race with a manual run starting at
+    // this same moment; startRun refuses that case too, and it means the same.
+    if (err instanceof RunInProgressError) return { skipped: "Another run is already in progress" };
+    throw err;
+  }
 
   await recordLastRun(scheduleId, {
     runId,

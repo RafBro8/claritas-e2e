@@ -6,7 +6,7 @@ import { Server } from "socket.io";
 // process - not something a fast, hermetic unit test should trigger. These
 // route tests cover validation and delegation only ("routes are thin: they
 // validate input and call a service"); the run pipeline itself is covered
-// by its own unit tests (failureClassifier, envHealth, specDiscovery,
+// by its own unit tests (testRunner with a fake child process, failureClassifier, envHealth, specDiscovery,
 // reportArchive, and the extracted lib/ helpers) plus real manual/browser
 // verification of the full spawn-and-stream flow.
 vi.mock("../../services/testRunner.service", () => ({
@@ -16,6 +16,7 @@ vi.mock("../../services/testRunner.service", () => ({
 }));
 
 import { createApp } from "../../app";
+import { AppError } from "../../middleware/errorHandler";
 import { startRun, stopRun, getActiveRuns } from "../../services/testRunner.service";
 
 const app = createApp(new Server());
@@ -75,6 +76,15 @@ describe("POST /api/runs/start", () => {
       { specIds: ["auth", "booking-flow"], environment: "live", headless: false, socketId: "socket-abc" },
       expect.anything(),
     );
+  });
+
+  it("passes on a refusal while another run is in progress as a 409 the Dashboard can show", async () => {
+    vi.mocked(startRun).mockRejectedValue(new AppError(409, "Another run is already in progress. Wait for it to finish, then run again."));
+
+    const res = await request(app).post("/api/runs/start").send(validBody);
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "Another run is already in progress. Wait for it to finish, then run again." });
   });
 });
 
