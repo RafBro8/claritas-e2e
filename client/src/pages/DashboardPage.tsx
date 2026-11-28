@@ -10,6 +10,7 @@ import { EnvironmentSelector } from "../components/dashboard/EnvironmentSelector
 import { BrowserModeToggle } from "../components/dashboard/BrowserModeToggle";
 import { SpecChecklist } from "../components/dashboard/SpecChecklist";
 import { LiveOutput } from "../components/dashboard/LiveOutput";
+import { LiveBrowser } from "../components/dashboard/LiveBrowser";
 import { RunResultSummary } from "../components/dashboard/RunResultSummary";
 import type { Environment, Spec } from "../types";
 
@@ -144,7 +145,11 @@ export function DashboardPage() {
         />
       </div>
 
-      <LiveOutput lines={output} />
+      {/* The test browser and its output side by side on a wide screen, stacked on a phone. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+        <LiveBrowser runId={runId} isRunning={isRunning} />
+        <LiveOutput lines={output} />
+      </div>
 
       {lastResult && <RunResultSummary result={lastResult} />}
 

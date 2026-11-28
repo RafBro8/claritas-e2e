@@ -70,6 +70,14 @@ export interface RunOutputEvent {
   type: "stdout" | "stderr";
 }
 
+/** One frame of the test browser's screen, for the live view. */
+export interface RunFrameEvent {
+  runId: string;
+  /** Base64 JPEG. */
+  data: string;
+  url: string;
+}
+
 export interface RunCompletedEvent {
   runId: string;
   exitCode: number;

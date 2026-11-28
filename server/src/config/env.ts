@@ -21,6 +21,11 @@ export const env = {
   provisioLocalHealthUrl: process.env.PROVISIO_LOCAL_HEALTH_URL || "",
   provisioLiveHealthUrl: process.env.PROVISIO_LIVE_HEALTH_URL || "",
   healthTimeoutMs: Number(process.env.HEALTH_TIMEOUT_MS ?? 8000),
+  // Live view: the DevTools port the test browser opens on 127.0.0.1 so the
+  // Dashboard can watch it (see liveView.service.ts). 0 turns live view off.
+  // LIVE_VIEW_MIN_FRAME_MS caps the frame rate; raise it on a slow host.
+  liveViewPort: Number(process.env.LIVE_VIEW_PORT ?? 9333),
+  liveViewMinFrameMs: Number(process.env.LIVE_VIEW_MIN_FRAME_MS ?? 125),
   // Email for scheduled-run reports. Any SMTP provider works (a Gmail app
   // password, Resend, Mailgun...). Left unset, the app runs exactly as
   // before and simply records each report email as skipped instead of

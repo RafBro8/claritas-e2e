@@ -28,6 +28,13 @@ export default defineConfig({
   use: {
     baseURL: FRONTEND_URL,
     trace: "on-first-retry",
+    // Claritas E2E streams the test browser's screen to its Dashboard. When
+    // it runs this suite it sets CLARITAS_CDP_PORT, and Chromium opens its
+    // DevTools port on 127.0.0.1 there for Claritas to watch through.
+    // Unset (every other run), nothing changes.
+    launchOptions: process.env.CLARITAS_CDP_PORT
+      ? { args: [`--remote-debugging-port=${process.env.CLARITAS_CDP_PORT}`] }
+      : undefined,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // Deliberately production builds, not `npm run dev` - running specs

@@ -8,6 +8,7 @@ import { discoverSpecs } from "./specDiscovery.service";
 import { checkEnvironmentHealth, healthUrlFor } from "./envHealth.service";
 import { classifyFailure } from "./failureClassifier.service";
 import { archiveReport } from "./reportArchive.service";
+import { watchTestBrowser } from "./liveView.service";
 import { createRun, completeRun } from "./runRepository.service";
 import { generateRunId } from "../lib/runId";
 import { stripAnsi } from "../lib/ansi";
@@ -19,6 +20,7 @@ import type {
   FailureAnalysis,
   RunCompletedEvent,
   RunCounts,
+  RunFrameEvent,
   RunOutputEvent,
   RunStartedEvent,
   RunStatus,
@@ -166,6 +168,10 @@ async function launchRun(
   // One worker keeps peak memory to a single Chromium instance at a time.
   args.push("--workers=1");
 
+  // Live view for runs someone started from the Dashboard. Scheduled runs
+  // have nobody watching, so they don't spend the CPU on it.
+  const liveView = config.trigger !== "scheduled" && env.liveViewPort > 0;
+
   const child = spawn("npx", args, {
     cwd: env.provisioE2ePath,
     shell: true,
@@ -177,8 +183,20 @@ async function launchRun(
       TARGET_ENV: config.environment,
       FORCE_COLOR: "1",
       PLAYWRIGHT_JSON_OUTPUT_NAME: jsonOutputPath,
+      ...(liveView ? { CLARITAS_CDP_PORT: String(env.liveViewPort) } : {}),
     }),
   });
+
+  const stopLiveView = liveView
+    ? watchTestBrowser({
+        port: env.liveViewPort,
+        minFrameMs: env.liveViewMinFrameMs,
+        onFrame: (frame) => {
+          const event: RunFrameEvent = { runId, ...frame };
+          io.to(roomFor(runId)).emit("run:frame", event);
+        },
+      })
+    : () => {};
 
   const activeRun: ActiveRun = {
     child,
@@ -211,6 +229,7 @@ async function launchRun(
   child.stderr?.on("data", streamChunk("stderr"));
 
   child.on("close", async (exitCode) => {
+    stopLiveView();
     const cancelled = activeRuns.get(runId)?.cancelled ?? false;
     activeRuns.delete(runId);
 

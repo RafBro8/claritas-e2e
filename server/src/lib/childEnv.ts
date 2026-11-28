@@ -13,6 +13,8 @@ export const OWN_ENV_KEYS = [
   "PROVISIO_LOCAL_HEALTH_URL",
   "PROVISIO_LIVE_HEALTH_URL",
   "HEALTH_TIMEOUT_MS",
+  "LIVE_VIEW_PORT",
+  "LIVE_VIEW_MIN_FRAME_MS",
 ];
 
 export function buildChildEnv(

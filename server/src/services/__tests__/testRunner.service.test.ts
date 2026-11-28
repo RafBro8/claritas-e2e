@@ -30,9 +30,12 @@ vi.mock("../envHealth.service", () => ({
 }));
 vi.mock("../reportArchive.service", () => ({ archiveReport: vi.fn(async () => false) }));
 vi.mock("../../lib/playwrightReport", () => ({ parseJsonReport: vi.fn(async () => null) }));
+const stopLiveView = vi.fn();
+vi.mock("../liveView.service", () => ({ watchTestBrowser: vi.fn(() => stopLiveView) }));
 
 import { spawn } from "child_process";
 import { env } from "../../config/env";
+import { watchTestBrowser, type LiveViewOptions } from "../liveView.service";
 import { startRun, getActiveRuns, RunInProgressError } from "../testRunner.service";
 
 const emit = vi.fn();
@@ -48,7 +51,11 @@ async function finishAll(): Promise<void> {
 beforeEach(() => {
   emit.mockReset();
   vi.mocked(spawn).mockClear();
+  vi.mocked(watchTestBrowser).mockClear();
+  stopLiveView.mockClear();
 });
+
+const childEnvOf = (call = 0) => (vi.mocked(spawn).mock.calls[call][2] as { env: NodeJS.ProcessEnv }).env;
 afterEach(finishAll);
 
 describe("startRun", () => {
@@ -95,5 +102,29 @@ describe("startRun", () => {
     children[0].stdout.emit("data", Buffer.from("\x1b[2mRunning \x1b[22m9\x1b[2m tests\x1b[22m\n\x1b[0m\n"));
     const lines = emit.mock.calls.filter(([name]) => name === "run:output").map(([, event]) => event.line);
     expect(lines).toEqual(["Running 9 tests"]);
+  });
+});
+
+describe("live view", () => {
+  it("opens the browser's debugging port and streams frames to the run's watchers", async () => {
+    const { runId } = await startRun(config, io);
+    expect(childEnvOf().CLARITAS_CDP_PORT).toBe(String(env.liveViewPort));
+    expect(watchTestBrowser).toHaveBeenCalledWith(expect.objectContaining({ port: env.liveViewPort }));
+
+    const { onFrame } = vi.mocked(watchTestBrowser).mock.calls[0][0] as LiveViewOptions;
+    onFrame({ data: "jpeg-bytes", url: "https://provisio.example/" });
+    expect(emit).toHaveBeenCalledWith("run:frame", { runId, data: "jpeg-bytes", url: "https://provisio.example/" });
+  });
+
+  it("stops watching when the run ends", async () => {
+    await startRun(config, io);
+    await finishAll();
+    expect(stopLiveView).toHaveBeenCalledTimes(1);
+  });
+
+  it("is off for scheduled runs, which nobody is watching", async () => {
+    await startRun({ ...config, trigger: "scheduled" }, io);
+    expect(childEnvOf().CLARITAS_CDP_PORT).toBeUndefined();
+    expect(watchTestBrowser).not.toHaveBeenCalled();
   });
 });
