@@ -25,6 +25,8 @@ export const env = {
   // Dashboard can watch it (see liveView.service.ts). 0 turns live view off.
   // LIVE_VIEW_MIN_FRAME_MS caps the frame rate; raise it on a slow host.
   liveViewPort: Number(process.env.LIVE_VIEW_PORT ?? 9333),
+  // How many runs' HTML reports to keep in the database; older ones are deleted.
+  reportsToKeep: Number(process.env.REPORTS_TO_KEEP ?? 20),
   liveViewMinFrameMs: Number(process.env.LIVE_VIEW_MIN_FRAME_MS ?? 125),
   // Email for scheduled-run reports. Any SMTP provider works (a Gmail app
   // password, Resend, Mailgun...). Left unset, the app runs exactly as

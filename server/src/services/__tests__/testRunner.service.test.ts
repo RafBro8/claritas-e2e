@@ -19,7 +19,7 @@ vi.mock("child_process", () => ({
   }),
   exec: vi.fn(),
 }));
-vi.mock("fs/promises", () => ({ mkdir: vi.fn(async () => undefined) }));
+vi.mock("fs/promises", () => ({ mkdir: vi.fn(async () => undefined), rm: vi.fn(async () => undefined) }));
 vi.mock("../runRepository.service", () => ({ createRun: vi.fn(async () => undefined), completeRun: vi.fn(async () => undefined) }));
 vi.mock("../specDiscovery.service", () => ({
   discoverSpecs: vi.fn(async () => [{ id: "auth", fileName: "auth.spec.ts", title: "auth" }]),
@@ -28,7 +28,7 @@ vi.mock("../envHealth.service", () => ({
   checkEnvironmentHealth: vi.fn(async () => ({ ok: null, checkedAt: new Date().toISOString() })),
   healthUrlFor: vi.fn(() => ""),
 }));
-vi.mock("../reportArchive.service", () => ({ archiveReport: vi.fn(async () => false) }));
+vi.mock("../reportArchive.service", () => ({ archiveReport: vi.fn(async () => false), pruneReports: vi.fn(async () => []) }));
 vi.mock("../../lib/playwrightReport", () => ({ parseJsonReport: vi.fn(async () => null) }));
 const stopLiveView = vi.fn();
 vi.mock("../liveView.service", () => ({ watchTestBrowser: vi.fn(() => stopLiveView) }));

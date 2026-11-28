@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { connectDB } from "./config/db";
 import { env } from "./config/env";
 import { reconcileOrphanedRuns } from "./services/runRepository.service";
+import { reconcileReports } from "./services/reportArchive.service";
 import { startScheduler } from "./services/scheduler.service";
 
 async function main() {
@@ -13,6 +14,10 @@ async function main() {
   const reconciled = await reconcileOrphanedRuns();
   if (reconciled > 0) {
     console.log(`Reconciled ${reconciled} run(s) orphaned by a previous process exit`);
+  }
+  const lostReports = await reconcileReports();
+  if (lostReports > 0) {
+    console.log(`Cleared the report link from ${lostReports} run(s) whose report was no longer stored`);
   }
 
   // Socket.io's attach() snapshots whatever request listeners are already on

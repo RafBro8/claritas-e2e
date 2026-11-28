@@ -1,5 +1,5 @@
 import { spawn, exec, type ChildProcess } from "child_process";
-import { mkdir } from "fs/promises";
+import { mkdir, rm } from "fs/promises";
 import path from "path";
 import type { Server } from "socket.io";
 import { env } from "../config/env";
@@ -7,7 +7,7 @@ import { REPORTS_DIR } from "../config/paths";
 import { discoverSpecs } from "./specDiscovery.service";
 import { checkEnvironmentHealth, healthUrlFor } from "./envHealth.service";
 import { classifyFailure } from "./failureClassifier.service";
-import { archiveReport } from "./reportArchive.service";
+import { archiveReport, pruneReports } from "./reportArchive.service";
 import { watchTestBrowser } from "./liveView.service";
 import { createRun, completeRun } from "./runRepository.service";
 import { generateRunId } from "../lib/runId";
@@ -271,6 +271,9 @@ async function launchRun(
     }
 
     const hasReport = await archiveReport(runId);
+    // The report now lives in the database; this run's scratch folder
+    // (its results.json) has done its job.
+    await rm(runReportsDir, { recursive: true, force: true }).catch(() => {});
 
     await completeRun(runId, {
       status,
@@ -294,6 +297,15 @@ async function launchRun(
       healthProbe: health,
     };
     io.to(roomFor(runId)).emit("run:completed", completedEvent);
+
+    // Keep only the newest reports. Housekeeping: never allowed to fail the run.
+    if (hasReport) {
+      try {
+        await pruneReports();
+      } catch (err) {
+        console.error("Couldn't clear out old reports:", err);
+      }
+    }
 
     // Deliberately last, and never allowed to throw: emailing a report is a
     // courtesy, not part of the run.
