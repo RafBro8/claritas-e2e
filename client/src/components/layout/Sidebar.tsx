@@ -1,5 +1,6 @@
 import { NavLink } from "react-router";
-import { FlaskConical, LayoutDashboard, History, CalendarClock } from "lucide-react";
+import { LayoutDashboard, History, CalendarClock } from "lucide-react";
+import { ClaritasMark } from "../ClaritasMark";
 import { ConnectionStatus } from "../ConnectionStatus";
 
 const NAV_ITEMS = [
@@ -12,7 +13,7 @@ export function Sidebar() {
   return (
     <aside className="flex w-full shrink-0 flex-col border-b border-slate-800 bg-slate-900 md:w-56 md:border-r md:border-b-0">
       <div className="flex items-center gap-2 px-4 py-5">
-        <FlaskConical className="h-6 w-6 text-blue-500" aria-hidden="true" />
+        <ClaritasMark className="h-7 w-7" />
         <span className="text-lg font-bold text-white">
           Claritas<span className="ml-1 font-semibold text-blue-400">E2E</span>
         </span>

@@ -13,6 +13,12 @@ export default defineConfig({
   // default; a beefier machine can override with `--workers=N`.
   workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,
+  // Live runs drive the real deployed site, often from a small hosted machine
+  // (Claritas on Render's free plan, while also streaming the browser's
+  // screen), where each step takes a second or two. Playwright's default 30 s
+  // per test then times out tests that are working fine - double-booking,
+  // which drives two browsers at once, first. Local runs keep the default.
+  timeout: TARGET_ENV === "live" ? 60_000 : 30_000,
   // One retry everywhere, not just CI: a webServer that has *just* reported
   // healthy can still drop the very first wave of concurrent requests
   // before it's fully warmed up (a real, observed transient - a genuine

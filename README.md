@@ -4,7 +4,7 @@
 
 Claritas E2E is a web app that lets Product Owners and business users **run, watch, and understand** an automated end-to-end (E2E) test suite from a normal web page. It's the companion project to [Provisio](https://github.com/RafBro8/provisio), and it drives Provisio's own Playwright suite for real - including against Provisio's live deployment.
 
-**Live demo:** [claritas-e2e.vercel.app](https://claritas-e2e.vercel.app)
+**Live demo:** [claritase2e.com](https://claritase2e.com)
 
 [![CI](https://github.com/RafBro8/claritas-e2e/actions/workflows/ci.yml/badge.svg)](https://github.com/RafBro8/claritas-e2e/actions/workflows/ci.yml)
 
@@ -46,15 +46,14 @@ Don't worry about memorizing these - they're here for reference.
 | **Run** | One attempt at executing one or more specs. A run ends as *passed*, *failed*, *skipped*, or *cancelled*. |
 | **Environment** | Where the test points. **Local** spins the app up fresh just for the test. **Live** runs against Provisio's actual deployed site. |
 | **Report** | A detailed, visual breakdown of a run that opens in a new tab. |
-| **Headless** | "Invisible" mode - the browser runs in the background so tests finish faster. Turn it off to watch the browser window open and click through the app itself. |
+| **Live browser** | A live picture of the test's own browser, shown on the Dashboard while a run goes, so you can watch it click through the app. |
+| **Headless** | The test browser runs without a window of its own. The hosted demo always runs this way (its server has no screen) and you watch through the Live browser panel instead; when Claritas runs on your own computer you can switch it off to have a real browser window open. |
 
 ## 4. Getting started
 
 There's one quick, optional thing to set up - it lives in the **top-right corner**.
 
 **Tell the app who you are.** Click the identity menu, enter your name and role. This isn't a login - it simply labels the app with your name so the team knows who's using it. You only need to do this once; the app remembers you.
-
-**Pick your look.** The sun/moon icon next to it toggles light and dark mode. Dark is the default.
 
 **Is the app connected?** A small dot in the sidebar shows green when the app has a live connection to the server (needed for watching a run in real time) and red if that connection is down.
 
@@ -64,12 +63,11 @@ There's one quick, optional thing to set up - it lives in the **top-right corner
 
 The home screen and the heart of the app.
 
-1. **Choose an environment** - Local or Live - using the selector at the top.
-2. **Decide whether to watch** - leave *headless* off to see the browser, or on for speed.
-3. **Select what to run.** Tick individual specs, or use *Select all* / *Clear*. A counter shows how many you've chosen.
-4. Click **Run Selected**.
+1. **Choose an environment** - Local or Live - using the selector at the top. The hosted demo starts on Live.
+2. **Select what to run.** Tick individual specs, or use *Select all* / *Clear*. A counter shows how many you've chosen.
+3. Click **Run Selected**.
 
-Once a run starts, a **live output panel** opens - a terminal-style feed that shows exactly what the test is doing, updating in real time. You can **cancel** a run in progress with the same button, which now reads Stop.
+Once a run starts, two panels come alive side by side: the **Live browser**, a picture of the test's own browser as it clicks through the app, with the address it's on; and **Live output**, a feed of exactly what the test is doing. You can **cancel** a run in progress with the same button, which now reads Stop. One run goes at a time: if someone else's run is already going, you'll be told to wait for it to finish.
 
 When it finishes: a clear **status** (passed/failed/skipped/cancelled) with counts and duration, a **View report** button when a detailed report is available, and - if it failed - a colour-coded badge with Claritas's best guess at *why* (more on that below).
 
@@ -87,7 +85,7 @@ A complete, filterable record of every run that's happened.
 
 Nobody has to remember to click Run. A schedule runs the specs you choose, on a timetable you choose, and can email the result.
 
-- **How often:** hourly, daily, every weekday, weekly - or a **custom** cron expression if you want something specific. As you pick, the dialog shows what it means in plain English ("Every weekday at 09:00") and the next three times it will run.
+- **How often:** hourly, daily, every weekday, weekly - or **custom**: every few minutes or hours ("every 15 minutes"), or on the days you pick at a set time ("Monday, Wednesday and Friday at 09:00"). As you pick, the dialog shows what it means in plain English ("Every weekday at 09:00") and the next three times it will run.
 - **Times are yours.** A schedule remembers the time zone it was created in, so "09:00" stays 9am where you are, and stays correct across daylight-saving changes, even though the server itself runs on UTC.
 - **What to run:** every spec, or a specific few. "All specs" includes any spec added to Provisio later, automatically.
 - **Email the report** to any address (optional - see below).
@@ -120,14 +118,14 @@ It's always a **suggestion**, never the final word - always confirm against the 
 
 ### Live output and reports
 
-Every run streams live, and finished runs keep a full visual report (with screenshots and step-by-step detail) you can open any time afterward from Run History.
+Every run streams live, and finished runs keep a full visual report (with screenshots and step-by-step detail) you can open afterward from Run History. Reports are kept for the 20 most recent runs; older runs stay in the history, without their report.
 
 ## 7. Why this app is useful
 
 - **No technical skills needed.** Run and read tests from a browser - no command line, no setup.
 - **Faster feedback.** Check that a feature still works in minutes, without waiting on a developer.
 - **Less noise, more signal.** The likely-cause badge helps you ignore environment blips and focus on real problems.
-- **A shared, lasting record.** Every run - and every report - is saved and searchable, not lost the moment a terminal window closes.
+- **A shared, lasting record.** Every run is saved and searchable, with reports for the recent ones, not lost the moment a terminal window closes.
 - **Transparency for everyone.** Visibility that used to be developer-only, for the whole team.
 
 ## 8. Frequently asked questions
