@@ -12,6 +12,28 @@ import { historyRouter } from "./routes/history.routes";
 import { schedulesRouter } from "./routes/schedules.routes";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler";
 
+// Playwright's HTML report is a single page with its scripts, styles and test
+// data built in (and its trace viewer runs workers from blob: URLs). Under the
+// API's strict default policy (scripts only from separate files) the browser
+// blocks all of that and the report opens blank, so the reports get a policy
+// of their own. It replaces the default one on these responses only.
+const reportSecurityHeaders = helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      fontSrc: ["'self'", "data:"],
+      mediaSrc: ["'self'", "data:", "blob:"],
+      connectSrc: ["'self'", "data:", "blob:"],
+      workerSrc: ["'self'", "blob:"],
+      frameSrc: ["'self'", "blob:"],
+      objectSrc: ["'none'"],
+    },
+  },
+});
+
 export function createApp(io: Server) {
   const app = express();
 
@@ -27,7 +49,7 @@ export function createApp(io: Server) {
   app.use("/api/runs", createRunsRouter(io));
   app.use("/api/history", historyRouter);
   app.use("/api/schedules", schedulesRouter);
-  app.use("/api/reports", express.static(REPORTS_DIR));
+  app.use("/api/reports", reportSecurityHeaders, express.static(REPORTS_DIR));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

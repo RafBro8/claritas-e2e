@@ -108,7 +108,9 @@ export interface RunCompletedEvent {
   healthProbe?: HealthProbe;
 }
 
-export type CadenceType = "hourly" | "daily" | "weekdays" | "weekly" | "custom";
+export type CadenceType = "hourly" | "daily" | "weekdays" | "weekly" | "interval" | "days" | "custom";
+
+export type IntervalUnit = "minutes" | "hours";
 
 /**
  * When a schedule fires. The friendly types are stored as their parts so the
@@ -123,6 +125,12 @@ export interface Cadence {
   hour?: number;
   /** 0 (Sunday) - 6 (Saturday). Weekly only. */
   dayOfWeek?: number;
+  /** Interval only: run every this many minutes or hours. */
+  every?: number;
+  /** Interval only. */
+  unit?: IntervalUnit;
+  /** Days only: the days of the week to run on, 0 (Sunday) - 6 (Saturday). */
+  days?: number[];
   /** Cron expression. Custom only. */
   expression?: string;
 }

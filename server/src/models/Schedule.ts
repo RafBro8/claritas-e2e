@@ -19,10 +19,13 @@ export type HydratedSchedule = HydratedDocument<ScheduleDocument>;
 
 const cadenceSchema = new Schema<Cadence>(
   {
-    type: { type: String, enum: ["hourly", "daily", "weekdays", "weekly", "custom"], required: true },
+    type: { type: String, enum: ["hourly", "daily", "weekdays", "weekly", "interval", "days", "custom"], required: true },
     minute: { type: Number, min: 0, max: 59 },
     hour: { type: Number, min: 0, max: 23 },
     dayOfWeek: { type: Number, min: 0, max: 6 },
+    every: { type: Number, min: 1 },
+    unit: { type: String, enum: ["minutes", "hours"] },
+    days: { type: [Number], default: undefined },
     expression: { type: String, trim: true },
   },
   { _id: false },

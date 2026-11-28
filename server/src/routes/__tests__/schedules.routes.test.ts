@@ -52,10 +52,23 @@ describe("POST /api/schedules", () => {
     expect(res.body.schedule.specSelection).toEqual({ mode: "all", specIds: [] });
   });
 
-  it("accepts a custom cron expression and rejects a broken one", async () => {
+  it("saves the plain-language custom choices and describes them in words", async () => {
+    const days = await create({ cadence: { type: "days", days: [1, 3, 5], hour: 9, minute: 0 } });
+    expect(days.status).toBe(201);
+    expect(days.body.schedule.description).toBe("Every Monday, Wednesday and Friday at 09:00");
+    expect(days.body.schedule.cadence.days).toEqual([1, 3, 5]);
+
+    const every = await create({ cadence: { type: "interval", every: 30, unit: "minutes" } });
+    expect(every.status).toBe(201);
+    expect(every.body.schedule.description).toBe("Every 30 minutes");
+
+    expect((await create({ cadence: { type: "days", days: [], hour: 9, minute: 0 } })).status).toBe(400);
+  });
+
+  it("still accepts raw cron from older clients, without showing it as the description", async () => {
     const ok = await create({ cadence: { type: "custom", expression: "*/15 9-17 * * 1-5" } });
     expect(ok.status).toBe(201);
-    expect(ok.body.schedule.description).toBe("Custom schedule (*/15 9-17 * * 1-5)");
+    expect(ok.body.schedule.description).not.toContain("*/15");
 
     const bad = await create({ cadence: { type: "custom", expression: "every 15 minutes" } });
     expect(bad.status).toBe(400);

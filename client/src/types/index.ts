@@ -93,14 +93,22 @@ export type UserRole = "Product Owner" | "Business End User" | "Developer";
 
 export type RunTrigger = "manual" | "scheduled";
 
-export type CadenceType = "hourly" | "daily" | "weekdays" | "weekly" | "custom";
+export type CadenceType = "hourly" | "daily" | "weekdays" | "weekly" | "interval" | "days" | "custom";
 
-/** When a schedule fires. Friendly types are stored as parts; "custom" is raw cron. */
+export type IntervalUnit = "minutes" | "hours";
+
+/** When a schedule fires, stored as parts the UI shows as plain choices; the server turns them into cron. */
 export interface Cadence {
   type: CadenceType;
   minute?: number;
   hour?: number;
   dayOfWeek?: number;
+  /** Interval only: run every this many minutes or hours. */
+  every?: number;
+  unit?: IntervalUnit;
+  /** Days only: 0 (Sunday) - 6 (Saturday). */
+  days?: number[];
+  /** Only on schedules saved before Custom became plain choices; never shown. */
   expression?: string;
 }
 

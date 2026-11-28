@@ -67,14 +67,45 @@ describe("ScheduleDialog", () => {
     });
   });
 
-  it("swaps to a cron box for a custom cadence", async () => {
+  it("offers custom timing as plain choices, never a cron box", async () => {
+    const props = baseProps();
     const user = userEvent.setup();
-    render(<ScheduleDialog {...baseProps()} />);
+    render(<ScheduleDialog {...props} />);
 
-    expect(screen.queryByPlaceholderText("0 9 * * 1-5")).not.toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Custom" }));
+    expect(screen.queryByText(/cron/i)).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/\*/)).not.toBeInTheDocument();
 
-    expect(screen.getByPlaceholderText("0 9 * * 1-5")).toBeInTheDocument();
+    // starts on certain days: Monday, Wednesday and Friday; switch Wednesday off and Saturday on
+    expect(screen.getByRole("radio", { name: "On certain days" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Wednesday" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Wednesday" }));
+    await user.click(screen.getByRole("button", { name: "Saturday" }));
+
+    await user.type(screen.getByPlaceholderText("e.g. Weekday live smoke"), "Twice a week");
+    await user.click(screen.getByRole("button", { name: "Create schedule" }));
+    await waitFor(() => expect(props.onSave).toHaveBeenCalledTimes(1));
+    const saved = props.onSave.mock.calls[0][0].cadence;
+    expect(saved).toMatchObject({ type: "days", hour: 9, minute: 0 });
+    expect([...(saved.days ?? [])].sort()).toEqual([1, 5, 6]);
+  });
+
+  it("runs every few minutes or hours, from lists that keep runs on the clock", async () => {
+    const props = baseProps();
+    const user = userEvent.setup();
+    render(<ScheduleDialog {...props} />);
+
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
+    await user.click(screen.getByRole("radio", { name: "Every few minutes or hours" }));
+    await user.selectOptions(screen.getByLabelText("Minutes or hours"), "hours");
+    // 15 isn't an hours choice, so it moves to the first one that is
+    expect(screen.getByLabelText("How many")).toHaveValue("2");
+    await user.selectOptions(screen.getByLabelText("How many"), "6");
+
+    await user.type(screen.getByPlaceholderText("e.g. Weekday live smoke"), "Every six hours");
+    await user.click(screen.getByRole("button", { name: "Create schedule" }));
+    await waitFor(() => expect(props.onSave).toHaveBeenCalledTimes(1));
+    expect(props.onSave.mock.calls[0][0].cadence).toEqual({ type: "interval", every: 6, unit: "hours" });
   });
 
   it("only offers the spec checklist once specific specs are chosen", async () => {

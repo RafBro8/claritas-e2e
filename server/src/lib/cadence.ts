@@ -4,6 +4,23 @@ import type { Cadence } from "../types";
 
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+/**
+ * The intervals on offer. Each divides an hour or a day evenly, so "every 15
+ * minutes" or "every 6 hours" lands on the same clock times every time.
+ */
+export const INTERVAL_CHOICES = { minutes: [5, 10, 15, 20, 30], hours: [2, 3, 4, 6, 8, 12] } as const;
+
+/** Days in week order starting Monday, without repeats. */
+function sortedDays(days: number[]): number[] {
+  return [...new Set(days)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+}
+
+/** "Monday, Wednesday and Friday" */
+function listDays(days: number[]): string {
+  const names = sortedDays(days).map((d) => WEEKDAY_NAMES[d]);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+}
+
 function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
@@ -15,8 +32,9 @@ function isWholeNumberInRange(value: unknown, min: number, max: number): value i
 /**
  * The friendly cadences are stored as their parts (an hour, a minute, a day)
  * rather than as cron text, so the UI can show them as controls and plain
- * English. Cron is only how they're handed to the scheduler - and the one
- * escape hatch, "custom", is cron the author typed themselves.
+ * English. Cron is only how they're handed to the scheduler; people never
+ * see or type it. "custom" (raw cron) is no longer offered in the app and is
+ * kept only so any schedule saved with it earlier still runs.
  */
 export function cadenceToCron(cadence: Cadence): string {
   const minute = cadence.minute ?? 0;
@@ -30,6 +48,10 @@ export function cadenceToCron(cadence: Cadence): string {
       return `${minute} ${hour} * * 1-5`;
     case "weekly":
       return `${minute} ${hour} * * ${cadence.dayOfWeek ?? 1}`;
+    case "interval":
+      return cadence.unit === "hours" ? `${minute} */${cadence.every} * * *` : `*/${cadence.every} * * * *`;
+    case "days":
+      return `${minute} ${hour} * * ${sortedDays(cadence.days ?? []).join(",")}`;
     case "custom":
       return cadence.expression ?? "";
   }
@@ -48,8 +70,21 @@ export function describeCadence(cadence: Cadence): string {
       return `Every weekday at ${at}`;
     case "weekly":
       return `Every ${WEEKDAY_NAMES[cadence.dayOfWeek ?? 1]} at ${at}`;
+    case "interval": {
+      if (cadence.unit !== "hours") return `Every ${cadence.every} minutes`;
+      const times = Array.from({ length: 24 / (cadence.every ?? 24) }, (_, i) => `${pad(i * (cadence.every ?? 24))}:${pad(minute)}`);
+      return times.length <= 6
+        ? `Every ${cadence.every} hours (${times.slice(0, -1).join(", ")} and ${times.at(-1)})`
+        : `Every ${cadence.every} hours, starting at ${times[0]}`;
+    }
+    case "days": {
+      const days = sortedDays(cadence.days ?? []);
+      if (days.length === 7) return `Every day at ${at}`;
+      if (days.join(",") === "1,2,3,4,5") return `Every weekday at ${at}`;
+      return `Every ${listDays(days)} at ${at}`;
+    }
     case "custom":
-      return `Custom schedule (${cadence.expression})`;
+      return "A schedule set up earlier with advanced timing";
   }
 }
 
@@ -58,8 +93,26 @@ export function validateCadence(cadence: unknown): string | null {
   if (typeof cadence !== "object" || cadence === null) return "A cadence is required";
   const { type, minute, hour, dayOfWeek, expression } = cadence as Partial<Cadence>;
 
-  if (type !== "hourly" && type !== "daily" && type !== "weekdays" && type !== "weekly" && type !== "custom") {
-    return "How often must be hourly, daily, weekdays, weekly, or custom";
+  if (!["hourly", "daily", "weekdays", "weekly", "interval", "days", "custom"].includes(type as string)) {
+    return "Choose how often the schedule runs";
+  }
+
+  if (type === "interval") {
+    const { every, unit } = cadence as Partial<Cadence>;
+    if (unit !== "minutes" && unit !== "hours") return "Choose minutes or hours";
+    if (!(INTERVAL_CHOICES[unit] as readonly number[]).includes(every as number)) {
+      return `Every must be one of ${INTERVAL_CHOICES[unit].join(", ")} ${unit}`;
+    }
+    if (unit === "hours" && minute !== undefined && !isWholeNumberInRange(minute, 0, 59)) {
+      return "Minute must be a whole number between 0 and 59";
+    }
+    return null;
+  }
+
+  if (type === "days") {
+    const { days } = cadence as Partial<Cadence>;
+    if (!Array.isArray(days) || days.length === 0) return "Pick at least one day";
+    if (!days.every((d) => isWholeNumberInRange(d, 0, 6))) return "Days must be between 0 (Sunday) and 6 (Saturday)";
   }
 
   if (type === "custom") {

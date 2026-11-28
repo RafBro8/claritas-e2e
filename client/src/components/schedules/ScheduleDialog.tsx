@@ -2,9 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarClock, X } from "lucide-react";
 import { previewCadence, type ScheduleInput } from "../../api/schedules";
 import { ApiError } from "../../api/client";
-import type { Cadence, CadenceType, Environment, ScheduleRecord, Spec } from "../../types";
+import type { Cadence, Environment, IntervalUnit, ScheduleRecord, Spec } from "../../types";
 
-const CADENCE_OPTIONS: { value: CadenceType; label: string }[] = [
+// "custom" here is the chip, not a stored type: it opens the plain-language
+// choices below (every N minutes/hours, or chosen days at a time). Nobody
+// types or sees cron; the server turns these into it behind the scenes.
+type CadenceChoice = "hourly" | "daily" | "weekdays" | "weekly" | "custom";
+const CADENCE_OPTIONS: { value: CadenceChoice; label: string }[] = [
   { value: "hourly", label: "Hourly" },
   { value: "daily", label: "Daily" },
   { value: "weekdays", label: "Weekdays" },
@@ -13,6 +17,11 @@ const CADENCE_OPTIONS: { value: CadenceType; label: string }[] = [
 ];
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** Day chips in week order, Monday first: [day number, label]. */
+const DAY_CHIPS: [number, string][] = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [0, "Sun"]];
+/** Each divides an hour or a day evenly, so runs land on the same clock times. */
+const INTERVALS: Record<IntervalUnit, number[]> = { minutes: [5, 10, 15, 20, 30], hours: [2, 3, 4, 6, 8, 12] };
+const isCustom = (cadence: Cadence): boolean => cadence.type === "interval" || cadence.type === "days" || cadence.type === "custom";
 
 const inputClass =
   "rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-blue-500 focus:outline-none";
@@ -80,7 +89,7 @@ export function ScheduleDialog({ schedule, specs, emailConfigured, onSave, onClo
 
   const { cadence, timeZone } = draft;
 
-  // Debounced, so typing a cron expression doesn't fire a request per keystroke.
+  // Debounced, so clicking through the choices doesn't fire a request per click.
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -108,17 +117,37 @@ export function ScheduleDialog({ schedule, specs, emailConfigured, onSave, onClo
     setDraft((d) => ({ ...d, cadence: { ...d.cadence, ...patch } }));
   }
 
-  function selectCadenceType(type: CadenceType): void {
+  function selectCadenceType(choice: CadenceChoice): void {
     setDraft((d) => {
-      const { minute = 0, hour = 9, dayOfWeek = 1, expression } = d.cadence;
+      const { minute = 0, hour = 9, dayOfWeek = 1 } = d.cadence;
+      if (choice !== "custom") return { ...d, cadence: { type: choice, minute, hour, dayOfWeek } };
+      if (isCustom(d.cadence) && d.cadence.type !== "custom") return d;
+      // Custom starts on chosen days, seeded from the weekly day if there was one.
+      const days = d.cadence.type === "weekly" ? [dayOfWeek] : [1, 3, 5];
+      return { ...d, cadence: { type: "days", days, hour, minute } };
+    });
+  }
+
+  function selectCustomKind(kind: "interval" | "days"): void {
+    setDraft((d) => {
+      const { minute = 0, hour = 9 } = d.cadence;
       return {
         ...d,
-        cadence:
-          type === "custom"
-            ? { type, expression: expression ?? "0 9 * * 1-5" }
-            : { type, minute, hour, dayOfWeek, expression },
+        cadence: kind === "interval" ? { type: "interval", every: 15, unit: "minutes" } : { type: "days", days: [1, 3, 5], hour, minute },
       };
     });
+  }
+
+  function setIntervalUnit(unit: IntervalUnit): void {
+    // keep the number if it makes sense in the new unit, otherwise the first choice
+    patchCadence({ unit, every: INTERVALS[unit].includes(cadence.every ?? 0) ? cadence.every : INTERVALS[unit][0] });
+  }
+
+  function toggleDay(day: number): void {
+    const days = new Set(cadence.days ?? []);
+    if (days.has(day)) days.delete(day);
+    else days.add(day);
+    patchCadence({ days: [...days] });
   }
 
   function toggleSpec(id: string): void {
@@ -195,9 +224,9 @@ export function ScheduleDialog({ schedule, specs, emailConfigured, onSave, onClo
                   key={value}
                   type="button"
                   role="radio"
-                  aria-checked={cadence.type === value}
+                  aria-checked={value === "custom" ? isCustom(cadence) : cadence.type === value}
                   onClick={() => selectCadenceType(value)}
-                  className={chipClass(cadence.type === value)}
+                  className={chipClass(value === "custom" ? isCustom(cadence) : cadence.type === value)}
                 >
                   {label}
                 </button>
@@ -253,19 +282,101 @@ export function ScheduleDialog({ schedule, specs, emailConfigured, onSave, onClo
               </label>
             )}
 
-            {cadence.type === "custom" && (
-              <label className="flex flex-1 flex-col gap-1.5">
-                <span className={labelClass}>Cron expression</span>
-                <input
-                  value={cadence.expression ?? ""}
-                  onChange={(e) => patchCadence({ expression: e.target.value })}
-                  placeholder="0 9 * * 1-5"
-                  spellCheck={false}
-                  className={`${inputClass} font-mono`}
-                />
-              </label>
-            )}
           </div>
+
+          {isCustom(cadence) && (
+            <div className="flex flex-col gap-4 rounded-lg border border-slate-800 px-4 py-4">
+              <div role="radiogroup" aria-label="Repeat" className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={cadence.type === "interval"}
+                  onClick={() => selectCustomKind("interval")}
+                  className={chipClass(cadence.type === "interval")}
+                >
+                  Every few minutes or hours
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={cadence.type === "days"}
+                  onClick={() => selectCustomKind("days")}
+                  className={chipClass(cadence.type === "days")}
+                >
+                  On certain days
+                </button>
+              </div>
+
+              {cadence.type === "custom" && (
+                <p className="text-sm text-slate-400">
+                  This schedule was set up earlier with advanced timing, and keeps running as it is. Pick one of the options above
+                  to change when it runs.
+                </p>
+              )}
+
+              {cadence.type === "interval" && (
+                <div className="flex items-center gap-3">
+                  <span className="text-sm text-slate-300">Every</span>
+                  <select
+                    value={cadence.every ?? INTERVALS.minutes[0]}
+                    onChange={(e) => patchCadence({ every: Number(e.target.value) })}
+                    aria-label="How many"
+                    className={inputClass}
+                  >
+                    {INTERVALS[cadence.unit ?? "minutes"].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={cadence.unit ?? "minutes"}
+                    onChange={(e) => setIntervalUnit(e.target.value as IntervalUnit)}
+                    aria-label="Minutes or hours"
+                    className={inputClass}
+                  >
+                    <option value="minutes">minutes</option>
+                    <option value="hours">hours</option>
+                  </select>
+                </div>
+              )}
+
+              {cadence.type === "days" && (
+                <div className="flex flex-col gap-2">
+                  <span className={labelClass}>On</span>
+                  <div role="group" aria-label="Days of the week" className="flex flex-wrap gap-1.5">
+                    {DAY_CHIPS.map(([day, label]) => {
+                      const on = (cadence.days ?? []).includes(day);
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          aria-pressed={on}
+                          aria-label={WEEKDAYS[day]}
+                          onClick={() => toggleDay(day)}
+                          className={`${chipClass(on)} w-14`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="mt-2 flex flex-col gap-1.5">
+                    <span className={labelClass}>At</span>
+                    <input
+                      type="time"
+                      value={toTimeValue(cadence)}
+                      onChange={(e) => {
+                        const [hour, minute] = e.target.value.split(":").map(Number);
+                        patchCadence({ hour, minute });
+                      }}
+                      className={`${inputClass} w-32`}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="rounded-lg border border-slate-800 bg-slate-950 px-4 py-3 text-sm">
             {previewError ? (
